@@ -27,5 +27,23 @@ jobs:
             --demand bottomup
       - name: Assert the run wrote results
         run: |
-          test -s code/results/mc_CURRENT_POLICIES_bottomup.csv \
-            || (echo "no Monte Carlo output written" && exit 1)
+          # Simulation.py writes mc_summary_<scenario>.csv, mc_country_<scenario>.csv
+          # and mc_emissions_<scenario>.csv, where <scenario> carries the carbon and
+          # hydrogen path suffixes (CURRENT_POLICIES_CLOW_HSTRANDED, for one). This
+          # step used to assert mc_CURRENT_POLICIES_bottomup.csv, a name the code has
+          # never written, so the job failed on every push from the day it was added
+          # while the pipeline underneath it was fine. Match the pattern, not a name
+          # that has to be kept in step with the scenario-suffix logic by hand.
+          shopt -s nullglob
+          summary=(code/results/mc_summary_*.csv)
+          country=(code/results/mc_country_*.csv)
+          if [ ${#summary[@]} -eq 0 ] || [ ${#country[@]} -eq 0 ]; then
+            echo "no Monte Carlo output written; code/results/ holds:"
+            ls -la code/results/ || echo "  (no results directory)"
+            exit 1
+          fi
+          for f in "${summary[@]}" "${country[@]}"; do
+            test -s "$f" || { echo "empty output: $f"; exit 1; }
+          done
+          echo "Monte Carlo output written:"
+          printf '  %s\n' "${summary[@]}" "${country[@]}"
