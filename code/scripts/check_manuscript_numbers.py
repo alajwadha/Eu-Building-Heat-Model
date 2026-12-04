@@ -30,7 +30,7 @@ RESULTS = REPO / "code" / "results"
 
 SUBMISSION = sorted((REPO / "paper" / "ae_submission" / "sections").glob("*.tex")) + \
              sorted((REPO / "paper" / "ae_submission" / "si_body").glob("*.tex")) + \
-             [REPO / "paper" / "ae_submission" / "V5.tex",
+             [REPO / "paper" / "ae_submission" / "V7.tex",
               REPO / "paper" / "ae_submission" / "frontmatter_body.tex",
               REPO / "paper" / "ae_submission" / "REPRODUCE.md",
               REPO / "paper" / "ae_submission" / "cover_letter.md"]
@@ -559,14 +559,17 @@ def build_checks():
         # it was quoted as "31 to 69" against a script that prints "31 to 63". The 69 is
         # Romania's annualised capex, and Romania builds nothing. Both ends of both ranges
         # are pinned here, to the builders, because a non-builder has no capital to recover.
+        # The separator alternates by manuscript: the AE submission writes bare ranges
+        # with an en dash and the working paper writes them with "to". Both forms have to
+        # match, or converting one manuscript's typography silently drops the guard.
         ("standing payment H2, EUR/kW-yr",
          f"{b.standing_payment_h2.min():.0f} to {b.standing_payment_h2.max():.0f}",
-         [rf"(?<![\d.]){b.standing_payment_h2.min():.0f} to "
+         [rf"(?<![\d.]){b.standing_payment_h2.min():.0f}(?: to |--)"
           rf"(?!{b.standing_payment_h2.max():.0f}\b)\d+(?=.{{0,45}}?(?:kW-yr|hydrogen))"], ALL,
-         rf"{b.standing_payment_h2.min():.0f} to {b.standing_payment_h2.max():.0f}"),
+         rf"{b.standing_payment_h2.min():.0f}(?: to |--){b.standing_payment_h2.max():.0f}"),
         ("annualised H2 capex, EUR/kW-yr",
          f"{b.ann_capex_h2.min():.0f} to {b.ann_capex_h2.max():.0f}",
-         [rf"\b{b.ann_capex_h2.min():.0f} to (?!{b.ann_capex_h2.max():.0f}\b)\d+/kW-yr",
+         [rf"\b{b.ann_capex_h2.min():.0f}(?: to |--)(?!{b.ann_capex_h2.max():.0f}\b)\d+/kW-yr",
           r"13\.9 to 18\.6"], ALL),
         # The only committed recovery trajectory rises monotonically to 2050. Any claim
         # that it peaks or plateaus earlier contradicts it.
@@ -682,7 +685,7 @@ def build_checks():
          [rf"(?:and )?in (?!{blue_prop_hp}\b)\d+ with Denmark",
           rf"in (?!{blue_prop_hp}\b)\d+ if the German figure"], ALL,
          {"working paper": rf"in {blue_prop_hp} with Denmark",
-          "AE submission": r"Denmark alone holds"}),
+          "AE submission": r"leaves Denmark as the sole hydrogen win"}),
         ("unit-commitment easing, hydrogen, bn", f"{uc_ease_h2:.1f}",
          [rf"(?:hydrogen by about|by about) (?:\\euro\{{\}}|EUR ?)?"
           rf"(?!{uc_ease_h2:.1f}(?![\d]))\d\.\d bn(?=(?:[^.]|\.\d){{0,60}}?"
@@ -723,12 +726,16 @@ def build_checks():
         # beside it, so each quartet needs its own anchor phrase. When they briefly shared
         # the anchor "hydrogen share of", this pair failed, correctly: one slot cannot hold
         # two values and be checkable.
+        # Rekeyed to "dispatch-supported potentials of". The old anchor, "puts the
+        # symmetric counts at", came from a wording that read as though the dispatch
+        # set the scenario shares. It does not: adoption is exogenous and the bound is
+        # a diagnostic compared against it. The number asserted is unchanged.
         ("demand-weighted arena ceiling, symmetric basis", arena_bound_sym,
-         [rf"puts the symmetric counts at (?!{_sym_lo} and {_sym_hi}\b)[\d., and]+per cent",
+         [rf"dispatch-supported potentials of (?!{_sym_lo} and {_sym_hi}\b)[\d., and]+per cent",
           rf"hydrogen share of (?!{_sym_lo} and {_sym_hi}\b)"
           rf"[\d., and]+per cent of useful heat"],
          SUBMISSION + LONG,
-         {"AE submission": rf"puts the symmetric counts at {_sym_lo} and {_sym_hi} per cent",
+         {"AE submission": rf"dispatch-supported potentials of {_sym_lo} and {_sym_hi} per cent",
           "working paper": rf"hydrogen share of {_sym_lo} and {_sym_hi} per cent of useful heat"}),
         # The sentence that opens the arena section. It survived the switch to symmetric
         # accounting still reading "to 16 of 29 countries at the building winter peak, 20
@@ -737,10 +744,10 @@ def build_checks():
         # above passed, because each was anchored on a phrase this sentence does not use.
         # A slot is only covered if some pattern names it.
         ("arena section opening counts, symmetric basis", arena_lastmile,
-         [r"win count rises with\s+carbon-pricing ambition in every arena, to "
+         [r"win count rises with\s+carbon-pricing ambition in every arena, reaching "
           r"(?!14 of 29\b)\d+"],
          SUBMISSION,
-         {"AE submission": r"in every arena, to 14 of 29\s+countries at the building "
+         {"AE submission": r"in every arena, reaching 14 of 29\s+countries at the building "
                            r"winter peak, seven in district heating and seven"}),
         # The named winners, not only how many. A count and a country list can disagree
         # silently, and they did: the long paper carried the asymmetric pair (DE, FR, NL
@@ -748,12 +755,23 @@ def build_checks():
         ("building-peak winners under Stated Policies, symmetric basis", arena_win_sp,
          [rf"under Stated Policies \((?!{arena_win_sp}\))[A-Z, and]+\)"],
          LONG, {"working paper": rf"under Stated Policies \({arena_win_sp}\)"}),
-        ("demand-weighted arena ceiling, earlier draft's basis", arena_bound_open,
-         [rf"earlier draft's accounting gives (?!{_opn_lo} and {_opn_hi}\b)[\d., and]+\.",
-          rf"against (?!{_opn_lo} and {_opn_hi}\b)[\d., and]+on the earlier draft's basis"],
+        # Named for what the accounting is rather than for which draft used it. The
+        # manuscripts no longer refer to earlier versions of themselves, so a pattern
+        # keyed on "earlier draft" would silently match nothing and assert nothing.
+        # The AE submission no longer names this sensitivity "asymmetric accounting"; it
+        # spells out what the sensitivity does. Both phrasings stay in the stale list, so
+        # neither manuscript loses its guard while only one of them has been rewritten.
+        ("demand-weighted arena ceiling, distribution-excluded sensitivity",
+         arena_bound_open,
+         [rf"asymmetric accounting gives (?!{_opn_lo} and {_opn_hi}\b)[\d., and]+\.",
+          # Four values, or this fires on the Switzerland sentence, which now shares the
+          # phrase "wholesale gas tariff gives" and reports a different quantity.
+          rf"wholesale gas tariff gives (?!{_opn_lo} and {_opn_hi}\b)"
+          rf"[\d.]+, [\d.]+, [\d.]+ and [\d.]+",
+          rf"against (?!{_opn_lo} and {_opn_hi}\b)[\d., and]+on the asymmetric basis"],
          SUBMISSION + LONG,
-         {"AE submission": rf"earlier draft's accounting gives {_opn_lo} and {_opn_hi}",
-          "working paper": rf"against {_opn_lo} and {_opn_hi} on the earlier draft's basis"}),
+         {"AE submission": rf"wholesale gas tariff gives {_opn_lo} and {_opn_hi}",
+          "working paper": rf"against {_opn_lo} and {_opn_hi} on the asymmetric basis"}),
         # Both manuscripts phrase the H2 Push count identically, so one pattern covers it.
         ("MC median convergence, H2 Push draws", mc_med.split(", ")[3],
          [rf"only after (?!{mc_med.split(', ')[3]}\b)\d+ under H2"], SUBMISSION + LONG,
@@ -1145,17 +1163,17 @@ def backcast_gaps_per_file() -> list[str]:
 
 
 def si_figure_pointers() -> list[str]:
-    """Cross-check the SI's "Figure n of the main text" pointers against V5.aux.
+    """Cross-check the SI's "Figure n of the main text" pointers against V7.aux.
 
     The SI cites main-text figures by NUMBER, because the two documents compile
     separately and LaTeX cannot resolve a label across them. Inserting one figure in the
     body therefore silently redirects every SI pointer after it. That happened when the
     NUTS3 map went in as Fig. 2: four pointers began naming the figure before the one
-    they describe, which sends a reader to a real figure about the wrong thing. V5.aux
+    they describe, which sends a reader to a real figure about the wrong thing. V7.aux
     is the authority. Each pointer is keyed to the label its surrounding sentence is
     about, so the check fails on a wrong number and not merely on a changed one.
     """
-    aux = REPO / "paper" / "ae_submission" / "V5.aux"
+    aux = REPO / "paper" / "ae_submission" / "V7.aux"
     si = [REPO / "paper" / "ae_submission" / "si_body" / n
           for n in ("methods.tex", "results.tex")]
     if not aux.exists():
